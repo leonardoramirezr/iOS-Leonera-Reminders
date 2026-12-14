@@ -1,0 +1,18 @@
+{
+  "tag": "0.43.0",
+  "channel": "stable",
+  "branch": "main",
+  "commit": "a08e904e05906b9235455fb119203f61de16c77d",
+  "commit_title": "Count hourly repetitions from a chosen start, every N hours and M minutes (#48)",
+  "title": "Leonera Reminders",
+  "bundle_id": "com.leonardoramirezr.ios-leonera-reminders",
+  "version": "0.43.0",
+  "build": "118",
+  "devices": 2,
+  "ipa": "LeoneraReminders-0.43.0.ipa",
+  "run_url": "https://github.com/leonardoramirezr/iOS-Leonera-Reminders/actions/runs/49409644702",
+  "created_at": "2026-12-14T22:35:09Z",
+  "page_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/0.43.0/",
+  "manifest_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/0.43.0/manifest.plist",
+  "install_url": "itms-services://?action=download-manifest&url=https%3A%2F%2Fleonardoramirezr.github.io%2FiOS-Leonera-Reminders%2F0.43.0%2Fmanifest.plist"
+}

@@ -1,0 +1,18 @@
+{
+  "tag": "build-119-f04675b",
+  "channel": "branch",
+  "branch": "claude/beautiful-curie-b92h2y",
+  "commit": "f04675b79fb66391c9e0462e8670c2ff558ef22b",
+  "commit_title": "Add eight completion animations, chosen in Settings, that never block the app",
+  "title": "Leonera Reminders",
+  "bundle_id": "com.leonardoramirezr.ios-leonera-reminders",
+  "version": "0.43.0",
+  "build": "119",
+  "devices": 2,
+  "ipa": "LeoneraReminders-build-119-f04675b.ipa",
+  "run_url": "https://github.com/leonardoramirezr/iOS-Leonera-Reminders/actions/runs/49411455349",
+  "created_at": "2026-12-14T22:50:04Z",
+  "page_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/build-119-f04675b/",
+  "manifest_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/build-119-f04675b/manifest.plist",
+  "install_url": "itms-services://?action=download-manifest&url=https%3A%2F%2Fleonardoramirezr.github.io%2FiOS-Leonera-Reminders%2Fbuild-119-f04675b%2Fmanifest.plist"
+}

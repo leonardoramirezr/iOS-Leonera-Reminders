@@ -1,0 +1,18 @@
+{
+  "tag": "build-117-f9e6188",
+  "channel": "branch",
+  "branch": "claude/sleepy-volta-nxq8yg",
+  "commit": "f9e6188e14c2cfff0db6c44eb41e42994c889056",
+  "commit_title": "Count hourly repetitions from a chosen start, every N hours and M minutes",
+  "title": "Leonera Reminders",
+  "bundle_id": "com.leonardoramirezr.ios-leonera-reminders",
+  "version": "0.42.0",
+  "build": "117",
+  "devices": 2,
+  "ipa": "LeoneraReminders-build-117-f9e6188.ipa",
+  "run_url": "https://github.com/leonardoramirezr/iOS-Leonera-Reminders/actions/runs/49369851557",
+  "created_at": "2026-12-14T21:37:33Z",
+  "page_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/build-117-f9e6188/",
+  "manifest_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/build-117-f9e6188/manifest.plist",
+  "install_url": "itms-services://?action=download-manifest&url=https%3A%2F%2Fleonardoramirezr.github.io%2FiOS-Leonera-Reminders%2Fbuild-117-f9e6188%2Fmanifest.plist"
+}
