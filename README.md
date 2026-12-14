@@ -53,6 +53,12 @@ App de recordatorios para iOS hecha con SwiftUI que usa **AlarmKit** para que ca
   (incluye entre semana y fines de semana), mensual en un día, el último día del mes o un día de la semana del mes (primer, segundo, tercer, cuarto,
   último, penúltimo o antepenúltimo lunes, martes…; cada N meses) y anual (cada N años).
   La regla guarda su propia hora y día, así que mover o posponer una ocurrencia no cambia la regla.
+  **Every N hours and M minutes** (*Cada hora*) is counted from a start picked in the repeat screen (*A partir de*,
+  the due date at first): from 10:00 every 10 hours rings at 20:00, 6:00, 16:00… across days. Moving or snoozing the
+  due date does not move those hours. Completing goes to the first one after the due date (and after now), so a due
+  date moved past the next one skips it, and moved back before it brings it back. Hourly repetitions saved before
+  there was a start get the one that keeps their next occurrences. The summary shows the start
+  («Cada 10 horas desde el 14 dic 2026, 10:00»), and CSV import reads it back.
 - **Posponer mueve la fecha límite**: «Recordar en 10 min» deja la fecha límite en ahora + 10 min (ya no hay una
   hora de "pospuesto hasta" aparte).
 - **Al sonar** la alarma, ningún botón la completa (un toque rápido como «Detener» no debe marcarla por error):

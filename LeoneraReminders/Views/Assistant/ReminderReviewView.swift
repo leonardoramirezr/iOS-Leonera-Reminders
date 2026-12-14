@@ -186,12 +186,14 @@ struct ReminderDraftEditor: View {
     }
 
     /// En un recordatorio nuevo la repetición suena a la misma hora que la fecha límite, así que la sigue.
+    /// An hourly one counts its hours from the due date, its first time.
     private var dueDate: Binding<Date> {
         Binding(
             get: { draft.reminder.dueDate },
             set: { date in
                 draft.reminder.reschedule(to: date)
                 draft.reminder.repeatRule?.time = TimeOfDay(of: date)
+                if draft.reminder.repeatRule?.frequency == .hourly { draft.reminder.repeatRule?.setStart(date) }
                 draft.notes.removeAll(where: \.isAboutDate)
             }
         )
@@ -260,7 +262,10 @@ struct CompactRepeatEditor: View {
                 }
             }
             .pickerStyle(.menu)
-        case .hourly, .daily:
+        case .hourly:
+            HourlyMinutesPicker(selection: field(\.intervalMinutes))
+                .pickerStyle(.menu)
+        case .daily:
             EmptyView()
         }
     }

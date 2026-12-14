@@ -62,6 +62,8 @@ struct ReminderCSVExporterTests {
     @Test(arguments: [
         RepeatRule(frequency: .hourly, hour: 21, minute: 0),
         RepeatRule(frequency: .hourly, interval: 3, hour: 21, minute: 15),
+        RepeatRule(frequency: .hourly, interval: 10, hour: 10, start: local(2026, 10, 10, 10)),
+        RepeatRule(frequency: .hourly, interval: 2, intervalMinutes: 30, hour: 7, minute: 45, start: local(2026, 10, 9, 7, 45)),
         RepeatRule(frequency: .daily, hour: 23),
         RepeatRule(frequency: .daily, interval: 3, hour: 7, minute: 5),
         RepeatRule(frequency: .weekly, hour: 8, weekdays: [7]),
