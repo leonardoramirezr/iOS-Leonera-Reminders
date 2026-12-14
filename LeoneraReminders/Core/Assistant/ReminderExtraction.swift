@@ -340,7 +340,10 @@ enum ReminderExtraction {
             let day = dayOfMonth.flatMap { (1...31).contains($0) ? $0 : nil }
             switch parsed.frequency {
             case .hourly:
-                return RepeatRule(frequency: .hourly, interval: interval, hour: hour, minute: minute)
+                // The hours are counted from "due", its first time.
+                var rule = RepeatRule(frequency: .hourly, interval: interval)
+                rule.setStart(dueDate, calendar: calendar)
+                return rule
             case .daily:
                 return RepeatRule(frequency: .daily, interval: interval, hour: hour, minute: minute)
             case .weekly:

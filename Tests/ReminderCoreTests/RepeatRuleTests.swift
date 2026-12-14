@@ -116,6 +116,56 @@ struct RepeatRuleTests {
             == [local(2026, 10, 10, 11, 15), local(2026, 10, 10, 13, 15)])
     }
 
+    /// From 10:00 every 10 hours: 20:00, 6:00 and 16:00, across days.
+    @Test func hourlyCountsFromItsStart() {
+        let rule = RepeatRule(frequency: .hourly, interval: 10, hour: 10, start: local(2026, 12, 14, 10))
+        #expect(rule.occurrences(after: local(2026, 12, 14, 10), count: 3, calendar: mexico)
+            == [local(2026, 12, 14, 20), local(2026, 12, 15, 6), local(2026, 12, 15, 16)])
+        // Wherever the date is, the occurrences stay on the start's hours.
+        #expect(rule.nextOccurrence(after: local(2026, 12, 14, 10, 40), calendar: mexico) == local(2026, 12, 14, 20))
+        #expect(rule.nextOccurrence(after: local(2026, 12, 14, 20), calendar: mexico) == local(2026, 12, 15, 6))
+        #expect(rule.nextOccurrence(after: local(2026, 12, 16, 9, 59), calendar: mexico) == local(2026, 12, 16, 12))
+        // Nothing before the start.
+        #expect(rule.nextOccurrence(after: local(2026, 12, 13, 23), calendar: mexico) == local(2026, 12, 14, 10))
+        #expect(rule.firstOccurrence(onOrAfter: local(2026, 12, 14, 10), calendar: mexico) == local(2026, 12, 14, 10))
+    }
+
+    @Test func hourlyIntervalWithMinutes() {
+        let rule = RepeatRule(frequency: .hourly, interval: 2, intervalMinutes: 30, hour: 10, start: local(2026, 12, 14, 10))
+        #expect(rule.occurrences(after: local(2026, 12, 14, 10), count: 3, calendar: mexico)
+            == [local(2026, 12, 14, 12, 30), local(2026, 12, 14, 15), local(2026, 12, 14, 17, 30)])
+    }
+
+    /// The occurrences after one, or after a later moment, are still on the start's hours.
+    @Test func hourlyNextOccurrenceFromAMovedOccurrence() {
+        let rule = RepeatRule(frequency: .hourly, interval: 10, hour: 10, start: local(2026, 12, 14, 10))
+        #expect(rule.nextOccurrence(from: local(2026, 12, 14, 10, 30), after: local(2026, 12, 14, 10, 31), calendar: mexico)
+            == local(2026, 12, 14, 20))
+        #expect(rule.nextOccurrence(from: local(2026, 12, 14, 20), after: local(2026, 12, 15, 7), calendar: mexico)
+            == local(2026, 12, 15, 16))
+    }
+
+    /// An hourly rule saved without a start gets the one that keeps its occurrences.
+    @Test func pinningAStartKeepsTheOccurrencesOfOlderHourlyRules() {
+        let legacy = RepeatRule(frequency: .hourly, interval: 2, minute: 15)
+        let due = local(2026, 10, 10, 21, 40)
+        let pinned = legacy.pinningStart(to: due, calendar: mexico)
+        #expect(pinned.start == local(2026, 10, 10, 21, 15))
+        #expect(pinned.time == TimeOfDay(hour: 21, minute: 15))
+        #expect(pinned.occurrences(after: due, count: 5, calendar: mexico) == legacy.occurrences(after: due, count: 5, calendar: mexico))
+        // Other rules, and hourly rules with a start, stay as they are.
+        #expect(pinned.pinningStart(to: local(2026, 10, 11, 9), calendar: mexico) == pinned)
+        let daily = RepeatRule(frequency: .daily, hour: 7)
+        #expect(daily.pinningStart(to: due, calendar: mexico) == daily)
+    }
+
+    @Test func matchingAnHourlyRuleStartsAtTheDate() {
+        let rule = RepeatRule.matching(local(2026, 12, 14, 10, 20).addingTimeInterval(42), frequency: .hourly, calendar: mexico)
+        #expect(rule.start == local(2026, 12, 14, 10, 20))
+        #expect(rule.time == TimeOfDay(hour: 10, minute: 20))
+        #expect(RepeatRule.matching(local(2026, 12, 14, 10), frequency: .daily, calendar: mexico).start == nil)
+    }
+
     @Test func emptyWeekdaysFallsBackToReferenceDay() {
         let rule = RepeatRule(frequency: .weekly, hour: 8)
         #expect(rule.nextOccurrence(after: local(2026, 10, 14, 9), calendar: mexico) == local(2026, 10, 21, 8))
@@ -139,5 +189,11 @@ struct RepeatRuleTests {
 
         let lastSunday = RepeatRule(frequency: .monthly, hour: 9, weekdayOrdinal: -1, ordinalWeekday: 1)
         #expect(try JSONDecoder().decode(RepeatRule.self, from: JSONEncoder().encode(lastSunday)) == lastSunday)
+
+        let hourly = RepeatRule(frequency: .hourly, interval: 2, intervalMinutes: 30, hour: 10, start: local(2026, 12, 14, 10))
+        #expect(try JSONDecoder().decode(RepeatRule.self, from: JSONEncoder().encode(hourly)) == hourly)
+        // Rules without a start or minutes are saved as before.
+        let daily = String(decoding: try JSONEncoder().encode(RepeatRule(frequency: .daily, hour: 7)), as: UTF8.self)
+        #expect(!daily.contains("start") && !daily.contains("intervalMinutes"))
     }
 }

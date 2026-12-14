@@ -9,6 +9,8 @@ enum SpanishNames {
     /// Índice = mes (1 = enero).
     static let months = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
                          "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+    /// Index = month (1 = January). `DueRepeatParser` reads them back.
+    static let monthAbbreviations = ["", "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
     /// Une una lista con comas y "y": "lunes, miércoles y viernes".
     static func list(_ items: [String]) -> String {
@@ -34,8 +36,17 @@ extension RepeatRule {
         let timeLabel = time.label
         switch frequency {
         case .hourly:
-            let every = interval == 1 ? "Cada hora" : "Cada \(interval) horas"
-            return minute == 0 ? "\(every) en punto" : "\(every), al minuto \(minute)"
+            let hours = interval == 1 ? "Cada hora" : "Cada \(interval) horas"
+            let every = intervalMinutes == 0
+                ? hours
+                : "\(hours) y \(intervalMinutes) \(intervalMinutes == 1 ? "minuto" : "minutos")"
+            guard let start else {
+                return minute == 0 ? "\(every) en punto" : "\(every), al minuto \(minute)"
+            }
+            // "Cada 10 horas desde el 14 dic 2026, 10:00": with the year, so `DueRepeatParser` reads the same start back.
+            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: start)
+            let day = "\(parts.day ?? 1) \(SpanishNames.monthAbbreviations[parts.month ?? 1]) \(parts.year ?? 2000)"
+            return "\(every) desde el \(day), \(TimeOfDay(hour: parts.hour ?? 0, minute: parts.minute ?? 0).label)"
 
         case .daily:
             return interval == 1 ? "Diariamente \(timeLabel)" : "Cada \(interval) días \(timeLabel)"

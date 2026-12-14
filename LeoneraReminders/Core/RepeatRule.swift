@@ -18,9 +18,11 @@ struct RepeatRule: Codable, Hashable, Sendable {
     var frequency: Frequency
     /// Cada cuántas unidades se repite (1 = cada hora/día/semana/mes/año).
     var interval: Int
-    /// Hora del día (no se usa en `.hourly`).
+    /// `.hourly`: minutes added to the `interval` hours, so "every 2 hours and 30 minutes" is 2 and 30 (0…59).
+    var intervalMinutes: Int
+    /// Hour of the day. In `.hourly` with a `start`, the hour of the start.
     var hour: Int
-    /// Minuto (en `.hourly` es el minuto de cada hora).
+    /// Minute. In `.hourly` with a `start`, the minute of the start; in an hourly rule without one, the minute of each hour.
     var minute: Int
     /// Días de la semana para `.weekly`, con la numeración de `Calendar` (1 = domingo … 7 = sábado).
     var weekdays: Set<Int>
@@ -35,10 +37,16 @@ struct RepeatRule: Codable, Hashable, Sendable {
     var ordinalWeekday: Int
     /// Mes (1…12) para `.yearly`.
     var month: Int
+    /// `.hourly`: the moment the hours start being counted from. The occurrences are the start, the start plus one
+    /// interval, plus two, and so on, wherever the due date is: moving the due date does not move them.
+    /// `nil` only in hourly rules saved before it existed, which counted from the hour of the due date
+    /// (`pinningStart(to:calendar:)` gives them one).
+    var start: Date?
 
     init(
         frequency: Frequency,
         interval: Int = 1,
+        intervalMinutes: Int = 0,
         hour: Int = 9,
         minute: Int = 0,
         weekdays: Set<Int> = [],
@@ -46,10 +54,12 @@ struct RepeatRule: Codable, Hashable, Sendable {
         lastDayOfMonth: Bool = false,
         weekdayOrdinal: Int = 0,
         ordinalWeekday: Int = 1,
-        month: Int = 1
+        month: Int = 1,
+        start: Date? = nil
     ) {
         self.frequency = frequency
         self.interval = max(1, interval)
+        self.intervalMinutes = min(max(intervalMinutes, 0), 59)
         self.hour = min(max(hour, 0), 23)
         self.minute = min(max(minute, 0), 59)
         self.weekdays = weekdays.filter { (1...7).contains($0) }
@@ -58,12 +68,14 @@ struct RepeatRule: Codable, Hashable, Sendable {
         self.weekdayOrdinal = Self.weekdayOrdinals.contains(weekdayOrdinal) ? weekdayOrdinal : 0
         self.ordinalWeekday = (1...7).contains(ordinalWeekday) ? ordinalWeekday : 1
         self.month = min(max(month, 1), 12)
+        self.start = start
     }
 
-    /// Crea una regla cuyos valores (hora, día de la semana, día del mes, mes) salen de `date`.
+    /// A rule whose values (time, weekday, day of the month, month) come from `date`. An hourly rule also starts
+    /// counting the hours at `date`.
     static func matching(_ date: Date, frequency: Frequency, interval: Int = 1, calendar: Calendar = .current) -> RepeatRule {
         let parts = calendar.dateComponents([.hour, .minute, .weekday, .day, .month], from: date)
-        return RepeatRule(
+        var rule = RepeatRule(
             frequency: frequency,
             interval: interval,
             hour: parts.hour ?? 9,
@@ -72,6 +84,33 @@ struct RepeatRule: Codable, Hashable, Sendable {
             dayOfMonth: parts.day ?? 1,
             month: parts.month ?? 1
         )
+        if frequency == .hourly { rule.setStart(date, calendar: calendar) }
+        return rule
+    }
+
+    /// `.hourly`: counts the hours from `date` (to the minute). Its time is also kept in `hour` and `minute`, so
+    /// equal rules compare equal however they were made.
+    mutating func setStart(_ date: Date, calendar: Calendar = .current) {
+        let minuteStart = calendar.dateInterval(of: .minute, for: date)?.start ?? date
+        start = minuteStart
+        time = TimeOfDay(of: minuteStart, calendar: calendar)
+    }
+
+    /// An hourly rule saved before `start` existed counted the hours from the hour of its current occurrence, at
+    /// `minute`. This returns it with the start that keeps the same occurrences: that minute of the hour of
+    /// `occurrence`. Any other rule is returned as it is.
+    func pinningStart(to occurrence: Date, calendar: Calendar = .current) -> RepeatRule {
+        guard frequency == .hourly, start == nil,
+              let hourStart = calendar.dateInterval(of: .hour, for: occurrence)?.start
+        else { return self }
+        var pinned = self
+        pinned.setStart(hourStart.addingTimeInterval(TimeInterval(minute * 60)), calendar: calendar)
+        return pinned
+    }
+
+    /// `.hourly`: the time between two occurrences, `interval` hours and `intervalMinutes` minutes.
+    var hourlyStep: TimeInterval {
+        TimeInterval(interval * 3_600 + intervalMinutes * 60)
     }
 
     /// Valores válidos de `weekdayOrdinal` (sin el 0), en el orden en que se muestran.
@@ -103,16 +142,29 @@ extension RepeatRule {
     ///
     /// Los periodos (hora, día, semana, mes, año) se cuentan desde el periodo que contiene `date`,
     /// así "cada 2 meses" alterna meses tomando como referencia la ocurrencia actual.
+    /// An hourly rule with a `start` counts from its start instead, whatever `date` is.
     func nextOccurrence(after date: Date, calendar: Calendar = .current) -> Date? {
         let step = max(1, interval)
         switch frequency {
         case .hourly:
-            guard let hourStart = calendar.dateInterval(of: .hour, for: date)?.start else { return nil }
-            for k in 0...2 {
-                let candidate = hourStart.addingTimeInterval(TimeInterval(k * step * 3_600 + minute * 60))
-                if candidate > date { return candidate }
+            let span = hourlyStep
+            guard let start else {
+                // A rule saved before `start` existed: counted from the hour of `date`, at `minute`.
+                guard let hourStart = calendar.dateInterval(of: .hour, for: date)?.start else { return nil }
+                for k in 0...2 {
+                    let candidate = hourStart.addingTimeInterval(TimeInterval(k) * span + TimeInterval(minute * 60))
+                    if candidate > date { return candidate }
+                }
+                return nil
             }
-            return nil
+            // Nothing before the start: the hours are counted from there.
+            guard date >= start else { return start }
+            let elapsedSteps = (date.timeIntervalSince(start) / span).rounded(.down)
+            var candidate = start.addingTimeInterval((elapsedSteps + 1) * span)
+            // Rounding can only matter for a `date` a hair away from an occurrence.
+            if candidate <= date { candidate.addTimeInterval(span) }
+            if candidate.addingTimeInterval(-span) > date { candidate.addTimeInterval(-span) }
+            return candidate
 
         case .daily:
             let dayStart = calendar.startOfDay(for: date)
@@ -195,6 +247,10 @@ extension RepeatRule {
     /// Avanza desde la ocurrencia `from` hasta la primera posterior a `now`, respetando la alineación
     /// del intervalo (p. ej. "cada 2 meses" sigue contando desde `from`).
     func nextOccurrence(from occurrence: Date, after now: Date, calendar: Calendar = .current) -> Date? {
+        // Hourly occurrences are counted from the start, not from the current one: the first after both.
+        if frequency == .hourly, start != nil {
+            return nextOccurrence(after: max(occurrence, now), calendar: calendar)
+        }
         var cursor = occurrence
         for _ in 0..<100_000 {
             guard let next = nextOccurrence(after: cursor, calendar: calendar) else { return nil }
@@ -239,7 +295,7 @@ extension RepeatRule {
 
 extension RepeatRule {
     private enum CodingKeys: String, CodingKey {
-        case frequency, interval, hour, minute, weekdays, dayOfMonth, lastDayOfMonth, weekdayOrdinal, ordinalWeekday, month
+        case frequency, interval, intervalMinutes, hour, minute, weekdays, dayOfMonth, lastDayOfMonth, weekdayOrdinal, ordinalWeekday, month, start
     }
 
     init(from decoder: any Decoder) throws {
@@ -247,6 +303,7 @@ extension RepeatRule {
         self.init(
             frequency: try c.decode(Frequency.self, forKey: .frequency),
             interval: try c.decodeIfPresent(Int.self, forKey: .interval) ?? 1,
+            intervalMinutes: try c.decodeIfPresent(Int.self, forKey: .intervalMinutes) ?? 0,
             hour: try c.decodeIfPresent(Int.self, forKey: .hour) ?? 9,
             minute: try c.decodeIfPresent(Int.self, forKey: .minute) ?? 0,
             weekdays: try c.decodeIfPresent(Set<Int>.self, forKey: .weekdays) ?? [],
@@ -254,7 +311,8 @@ extension RepeatRule {
             lastDayOfMonth: try c.decodeIfPresent(Bool.self, forKey: .lastDayOfMonth) ?? false,
             weekdayOrdinal: try c.decodeIfPresent(Int.self, forKey: .weekdayOrdinal) ?? 0,
             ordinalWeekday: try c.decodeIfPresent(Int.self, forKey: .ordinalWeekday) ?? 1,
-            month: try c.decodeIfPresent(Int.self, forKey: .month) ?? 1
+            month: try c.decodeIfPresent(Int.self, forKey: .month) ?? 1,
+            start: try c.decodeIfPresent(Date.self, forKey: .start)
         )
     }
 
@@ -270,5 +328,8 @@ extension RepeatRule {
         try c.encode(weekdayOrdinal, forKey: .weekdayOrdinal)
         try c.encode(ordinalWeekday, forKey: .ordinalWeekday)
         try c.encode(month, forKey: .month)
+        // Only hourly rules have these; the others are saved as before.
+        if intervalMinutes != 0 { try c.encode(intervalMinutes, forKey: .intervalMinutes) }
+        try c.encodeIfPresent(start, forKey: .start)
     }
 }

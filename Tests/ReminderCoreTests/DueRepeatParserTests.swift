@@ -44,7 +44,16 @@ struct DueRepeatParserTests {
         ("Todos los días 7:00", RepeatRule(frequency: .daily, hour: 7)),
         ("Cada 3 días 7:00", RepeatRule(frequency: .daily, interval: 3, hour: 7)),
         ("Último día de cada mes a las 18:00", RepeatRule(frequency: .monthly, hour: 18, dayOfMonth: 31, lastDayOfMonth: true)),
-        ("Cada 2 horas", RepeatRule(frequency: .hourly, interval: 2, hour: 21, minute: 0)),
+        // Without a start, the hours are counted from the hour of the due date (as Due does).
+        ("Cada 2 horas", RepeatRule(frequency: .hourly, interval: 2, hour: 21, minute: 0, start: local(2026, 10, 10, 21))),
+        ("Cada 3 horas, al minuto 15", RepeatRule(frequency: .hourly, interval: 3, hour: 21, minute: 15, start: local(2026, 10, 10, 21, 15))),
+        ("Cada 10 horas desde el 14 dic 2026, 10:00",
+         RepeatRule(frequency: .hourly, interval: 10, hour: 10, start: local(2026, 12, 14, 10))),
+        ("Cada 2 horas y 30 minutos desde el 9 oct 2026, 7:45",
+         RepeatRule(frequency: .hourly, interval: 2, intervalMinutes: 30, hour: 7, minute: 45, start: local(2026, 10, 9, 7, 45))),
+        ("Every 8 hours from Oct 9 2026, 6:00 AM", RepeatRule(frequency: .hourly, interval: 8, hour: 6, start: local(2026, 10, 9, 6))),
+        // Without a year, the one of the due date.
+        ("Cada 6 horas a partir del 9 oct, 22:00", RepeatRule(frequency: .hourly, interval: 6, hour: 22, start: local(2026, 10, 9, 22))),
         ("Cada año el 8 de noviembre, 20:20", RepeatRule(frequency: .yearly, hour: 20, minute: 20, dayOfMonth: 8, month: 11)),
         ("Cada 2 años el 8 de noviembre, 20:20", RepeatRule(frequency: .yearly, interval: 2, hour: 20, minute: 20, dayOfMonth: 8, month: 11)),
         ("Mensualmente", RepeatRule(frequency: .monthly, hour: 21, dayOfMonth: 10)),
@@ -94,8 +103,11 @@ struct DueRepeatParserTests {
         RepeatRule(frequency: .monthly, hour: 9, weekdayOrdinal: -3, ordinalWeekday: 7),
         RepeatRule(frequency: .yearly, hour: 20, minute: 20, dayOfMonth: 8, month: 11),
         RepeatRule(frequency: .yearly, interval: 2, hour: 13, dayOfMonth: 1, month: 2),
-        RepeatRule(frequency: .hourly, hour: 21, minute: 0),
-        RepeatRule(frequency: .hourly, interval: 3, hour: 21, minute: 15),
+        RepeatRule(frequency: .hourly, hour: 21, minute: 0, start: local(2026, 10, 10, 21)),
+        RepeatRule(frequency: .hourly, interval: 3, hour: 21, minute: 15, start: local(2026, 10, 10, 21, 15)),
+        RepeatRule(frequency: .hourly, interval: 10, hour: 10, start: local(2026, 12, 14, 10)),
+        RepeatRule(frequency: .hourly, intervalMinutes: 1, hour: 0, minute: 5, start: local(2027, 1, 1, 0, 5)),
+        RepeatRule(frequency: .hourly, interval: 2, intervalMinutes: 30, hour: 23, minute: 59, start: local(2026, 9, 30, 23, 59)),
     ])
     func summaryRoundTrips(rule: RepeatRule) {
         #expect(parse(rule.summary(calendar: mexico)) == .rule(rule), "\(rule.summary(calendar: mexico))")
@@ -113,5 +125,17 @@ struct DueRepeatParserTests {
             == "Antepenúltimo miércoles de cada 2 meses a las 9:00")
         #expect(RepeatRule(frequency: .yearly, hour: 20, minute: 20, dayOfMonth: 8, month: 11).summary(calendar: mexico)
             == "Cada año el 8 de noviembre, 20:20")
+        #expect(RepeatRule(frequency: .hourly, interval: 10, hour: 10, start: local(2026, 12, 14, 10)).summary(calendar: mexico)
+            == "Cada 10 horas desde el 14 dic 2026, 10:00")
+        #expect(RepeatRule(frequency: .hourly, intervalMinutes: 30, hour: 8, minute: 5, start: local(2027, 5, 2, 8, 5))
+            .summary(calendar: mexico) == "Cada hora y 30 minutos desde el 2 may 2027, 8:05")
+        // Hourly rules saved before they had a start.
+        #expect(RepeatRule(frequency: .hourly, interval: 3, minute: 15).summary(calendar: mexico) == "Cada 3 horas, al minuto 15")
+    }
+
+    /// A start that is not a real date is left out: the hours are counted from the hour of the due date.
+    @Test func hourlyStartsNeedARealDate() {
+        #expect(parse("Cada 2 horas desde el 31 feb 2027, 10:00")
+            == .rule(RepeatRule(frequency: .hourly, interval: 2, hour: 21, minute: 0, start: local(2026, 10, 10, 21))))
     }
 }

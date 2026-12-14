@@ -79,6 +79,87 @@ struct ReminderTests {
         #expect(reminder.dueDate == local(2026, 10, 18, 10))
     }
 
+    // MARK: - Every N hours from a start
+
+    /// From 10:00 every 10 hours.
+    private func hourlyReminder() -> Reminder {
+        Reminder(title: "Pastilla", dueDate: local(2026, 12, 14, 10),
+                 repeatRule: RepeatRule(frequency: .hourly, interval: 10, hour: 10, start: local(2026, 12, 14, 10)))
+    }
+
+    @Test func completingAnHourlyReminderFollowsItsStart() {
+        var reminder = hourlyReminder()
+        reminder.complete(now: local(2026, 12, 14, 10, 5), calendar: mexico)
+        #expect(reminder.dueDate == local(2026, 12, 14, 20))
+        reminder.complete(now: local(2026, 12, 14, 20, 1), calendar: mexico)
+        #expect(reminder.dueDate == local(2026, 12, 15, 6))
+        reminder.complete(now: local(2026, 12, 15, 6, 1), calendar: mexico)
+        #expect(reminder.dueDate == local(2026, 12, 15, 16))
+    }
+
+    /// Moving or snoozing the due date does not move the next repetition.
+    @Test func movingTheDueDateKeepsTheNextHourlyRepetition() {
+        var moved = hourlyReminder()
+        moved.reschedule(to: local(2026, 12, 14, 13, 30))
+        moved.complete(now: local(2026, 12, 14, 13, 31), calendar: mexico)
+        #expect(moved.dueDate == local(2026, 12, 14, 20))
+
+        var snoozed = hourlyReminder()
+        snoozed.complete(now: local(2026, 12, 14, 10, 5), calendar: mexico)
+        snoozed.snooze(by: .minutes(10), now: local(2026, 12, 14, 20), calendar: mexico)
+        snoozed.complete(now: local(2026, 12, 14, 20, 12), calendar: mexico)
+        #expect(snoozed.dueDate == local(2026, 12, 15, 6))
+    }
+
+    /// Past the next repetition, completing skips it; back before it, completing brings it back.
+    @Test func movingTheDueDatePastAnHourlyRepetitionSkipsIt() {
+        var reminder = hourlyReminder()
+        reminder.reschedule(to: local(2026, 12, 14, 21))
+        var skipped = reminder
+        skipped.complete(now: local(2026, 12, 14, 10, 30), calendar: mexico)
+        #expect(skipped.dueDate == local(2026, 12, 15, 6))
+
+        reminder.reschedule(to: local(2026, 12, 14, 19))
+        reminder.complete(now: local(2026, 12, 14, 10, 31), calendar: mexico)
+        #expect(reminder.dueDate == local(2026, 12, 14, 20))
+    }
+
+    /// Completed late, the repetitions that already passed are skipped, as with the other rules.
+    @Test func completingAnHourlyReminderLateSkipsMissedRepetitions() {
+        var reminder = hourlyReminder()
+        reminder.complete(now: local(2026, 12, 15, 7), calendar: mexico)
+        #expect(reminder.dueDate == local(2026, 12, 15, 16))
+    }
+
+    /// Aligning keeps the interval of an hourly rule with a start, and advancing goes to its next hours.
+    @Test func aligningAndAdvancingAnHourlyReminder() {
+        var reminder = hourlyReminder()
+        reminder.dueDate = local(2026, 12, 14, 11)
+        reminder.alignDueDateToRepeatRule(calendar: mexico)
+        #expect(reminder.dueDate == local(2026, 12, 14, 20))
+
+        var overdue = hourlyReminder()
+        let changed = overdue.advancePastDueRepetition(now: local(2026, 12, 15, 9), calendar: mexico)
+        #expect(changed)
+        #expect(overdue.dueDate == local(2026, 12, 15, 16))
+    }
+
+    /// Hourly repetitions saved before they had a start count from the hour of the due date; on reading, they get
+    /// that start, so moving the due date afterwards no longer moves them.
+    @Test func decodingAnOlderHourlyReminderPinsItsStart() throws {
+        let due = local(2026, 10, 10, 21, 40)
+        let json = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"Hola","dueDate":\#(due.timeIntervalSinceReferenceDate),"repeatRule":{"frequency":"hourly","interval":2,"hour":9,"minute":15}}"#
+        var reminder = try JSONDecoder().decode(Reminder.self, from: Data(json.utf8))
+        let hourStart = try #require(Calendar.current.dateInterval(of: .hour, for: due)?.start)
+        #expect(reminder.repeatRule?.start == hourStart.addingTimeInterval(15 * 60))
+        let again = try JSONDecoder().decode(Reminder.self, from: JSONEncoder().encode(reminder))
+        #expect(again == reminder)
+
+        reminder.reschedule(to: hourStart.addingTimeInterval(3 * 3_600))
+        reminder.complete(now: due, calendar: .current)
+        #expect(reminder.dueDate == hourStart.addingTimeInterval(4 * 3_600 + 15 * 60))
+    }
+
     @Test func advancePastDueRepetitionOnlyTouchesOverdueRepeatingReminders() {
         let now = local(2026, 10, 11, 9)
         var overdue = Reminder(title: "Fotos", dueDate: local(2026, 10, 10, 21),

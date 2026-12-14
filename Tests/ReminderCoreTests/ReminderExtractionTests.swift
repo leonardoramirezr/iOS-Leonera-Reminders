@@ -72,7 +72,8 @@ struct ReminderExtractionTests {
 
         let pill = try #require(drafts.first { $0.reminder.title == "Tomar pastilla" })
         #expect(pill.reminder.dueDate == local(2026, 10, 14, 21))
-        #expect(pill.reminder.repeatRule == RepeatRule(frequency: .hourly, interval: 8, hour: 21))
+        // The hours are counted from "due".
+        #expect(pill.reminder.repeatRule == RepeatRule(frequency: .hourly, interval: 8, hour: 21, start: local(2026, 10, 14, 21)))
     }
 
     /// Con intervalo mayor que 1, la fecha que ya cae en la repetición no se recorre aunque esté al inicio del periodo.

@@ -64,6 +64,8 @@ struct Reminder: Identifiable, Codable, Hashable, Sendable {
 
     /// Marca la ocurrencia actual como completada. Si se repite, avanza a la siguiente ocurrencia
     /// posterior a `now`; si no, queda completado.
+    /// An hourly repetition goes to its first occurrence after the due date (and after `now`): moving the due date
+    /// past an occurrence skips it, and moving it back before one brings it back.
     mutating func complete(now: Date = Date(), calendar: Calendar = .current) {
         retryFrom = nil
         lastCompletedAt = now
@@ -142,7 +144,8 @@ struct Reminder: Identifiable, Codable, Hashable, Sendable {
     /// lunes siguiente, no dentro de dos semanas (y una fecha al inicio de su periodo se queda donde está).
     mutating func alignDueDateToRepeatRule(calendar: Calendar = .current) {
         guard var probe = repeatRule else { return }
-        probe.interval = 1
+        // An hourly rule with a start already says when each occurrence is, whatever the due date.
+        if probe.frequency != .hourly || probe.start == nil { probe.interval = 1 }
         if let first = probe.firstOccurrence(onOrAfter: dueDate, calendar: calendar) { dueDate = first }
     }
 
@@ -178,11 +181,14 @@ extension Reminder {
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let dueDate = try c.decodeIfPresent(Date.self, forKey: .snoozedUntil) ?? c.decode(Date.self, forKey: .dueDate)
         self.init(
             id: try c.decode(UUID.self, forKey: .id),
             title: try c.decodeIfPresent(String.self, forKey: .title) ?? "",
-            dueDate: try c.decodeIfPresent(Date.self, forKey: .snoozedUntil) ?? c.decode(Date.self, forKey: .dueDate),
-            repeatRule: try c.decodeIfPresent(RepeatRule.self, forKey: .repeatRule),
+            dueDate: dueDate,
+            // Hourly repetitions saved before they had a start get the one that keeps their next occurrences, so
+            // from now on moving the due date does not move them.
+            repeatRule: try c.decodeIfPresent(RepeatRule.self, forKey: .repeatRule)?.pinningStart(to: dueDate),
             retryFrom: try c.decodeIfPresent(Date.self, forKey: .retryFrom),
             completedAt: try c.decodeIfPresent(Date.self, forKey: .completedAt),
             lastCompletedAt: try c.decodeIfPresent(Date.self, forKey: .lastCompletedAt),

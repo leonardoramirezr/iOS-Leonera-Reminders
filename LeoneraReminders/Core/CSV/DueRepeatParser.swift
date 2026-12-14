@@ -3,7 +3,8 @@ import Foundation
 /// Interpreta el texto de la columna "Repetir" de la exportación de Due, p. ej.
 /// "Diariamente 23:00", "Todos los sábados 8:00", "7mo de cada mes a las 20:00",
 /// "1er de cada 2 meses a las 9:00" o "Todos los 8 nov, 20:20".
-/// También entiende variantes comunes en inglés ("Every Saturday 8:00", "1st of every month").
+/// También entiende variantes comunes en inglés ("Every Saturday 8:00", "1st of every month"), and the hourly
+/// summaries of the app ("Cada 2 horas y 30 minutos desde el 14 dic 2026, 10:00").
 enum DueRepeatParser {
     enum Result: Equatable, Sendable {
         /// Sin repetición (columna vacía o "Nunca").
@@ -137,16 +138,23 @@ enum DueRepeatParser {
         let minute = time?.minute ?? due.minute ?? 0
 
         // Un número (u "otro") justo antes de una unidad es el intervalo: "cada 2 meses".
+        // Before minutes, it is what the hourly interval adds to its hours: "cada 2 horas y 30 minutos".
         var interval: (value: Int, unit: Unit)?
+        var intervalMinutes = 0
         var consumed = Set<Int>()
         var unitsFound: [Unit] = []
         var minuteOfHour: Int?
         for (i, token) in tokens.enumerated() {
             guard case .unit(let unit) = token else { continue }
             unitsFound.append(unit)
-            if i > 0, case .number(let n) = tokens[i - 1], interval == nil, unit != .minute {
-                interval = (n, unit)
-                consumed.insert(i - 1)
+            if i > 0, case .number(let n) = tokens[i - 1] {
+                if unit == .minute {
+                    intervalMinutes = n
+                    consumed.insert(i - 1)
+                } else if interval == nil {
+                    interval = (n, unit)
+                    consumed.insert(i - 1)
+                }
             }
             if unit == .minute, i + 1 < tokens.count, case .number(let n) = tokens[i + 1] {
                 minuteOfHour = n
@@ -206,9 +214,21 @@ enum DueRepeatParser {
             RepeatRule(frequency: .yearly, interval: n, hour: hour, minute: minute,
                        dayOfMonth: dayNumber ?? dueDay, month: months.first ?? dueMonth)
         }
-        func hourly(_ n: Int) -> RepeatRule {
+        /// Counted from `start`; without one, from the minute of the hour of the due date that the text says
+        /// ("al minuto 15", "en punto"), as Due does.
+        func hourly(_ n: Int, start: Date? = nil) -> RepeatRule {
             let m = minuteOfHour ?? (onTheHour ? 0 : (time?.minute ?? due.minute ?? 0))
-            return RepeatRule(frequency: .hourly, interval: n, hour: hour, minute: min(max(m, 0), 59))
+            var rule = RepeatRule(frequency: .hourly, interval: n, intervalMinutes: intervalMinutes,
+                                  hour: hour, minute: min(max(m, 0), 59))
+            guard let start else { return rule.pinningStart(to: dueDate, calendar: calendar) }
+            rule.setStart(start, calendar: calendar)
+            return rule
+        }
+
+        // "Cada 10 horas desde el 14 dic 2026, 10:00": the month there is part of the start, not a yearly rule.
+        if adverb?.0 == .hourly || (adverb == nil && unitsFound.contains(.hour)), tokens.contains(where: isStartWord) {
+            return hourly(adverb?.1 ?? intervalFor(.hour),
+                          start: startDate(in: tokens, time: time, dueDate: dueDate, calendar: calendar))
         }
 
         if let (frequency, n) = adverb {
@@ -234,7 +254,39 @@ enum DueRepeatParser {
         return nil
     }
 
+    /// The day, month and year after "desde" ("from"), at `time`: "desde el 14 dic 2026, 10:00". Without a year,
+    /// the year of the due date. `nil` if there is no such date.
+    static func startDate(in tokens: [Token], time: TimeOfDay?, dueDate: Date, calendar: Calendar) -> Date? {
+        guard let time, let index = tokens.firstIndex(where: isStartWord) else { return nil }
+        var day: Int?
+        var month: Int?
+        var year: Int?
+        for token in tokens[(index + 1)...] {
+            switch token {
+            case .number(let n) where n >= 1000 && year == nil: year = n
+            case .number(let n) where (1...31).contains(n) && day == nil: day = n
+            case .ordinal(let n) where (1...31).contains(n) && day == nil: day = n
+            case .month(let m) where month == nil: month = m
+            default: continue
+            }
+        }
+        guard let day, let month else { return nil }
+        let parts = DateComponents(year: year ?? calendar.component(.year, from: dueDate), month: month, day: day,
+                                   hour: time.hour, minute: time.minute)
+        // A day the month does not have ("31 feb") is not a date.
+        guard let date = calendar.date(from: parts), calendar.component(.day, from: date) == day else { return nil }
+        return date
+    }
+
+    static func isStartWord(_ token: Token) -> Bool {
+        if case .word(let word) = token { return startWords.contains(word) }
+        return false
+    }
+
     // MARK: - Vocabulario (ya normalizado: minúsculas y sin acentos)
+
+    /// Words before the start of an hourly rule: "desde el 14 dic 2026", "a partir del 14 dic", "from Dec 14".
+    static let startWords: Set<String> = ["desde", "partir", "from", "starting", "since"]
 
     static let noneWords: Set<String> = ["nunca", "ninguno", "ninguna", "no", "never", "none"]
 

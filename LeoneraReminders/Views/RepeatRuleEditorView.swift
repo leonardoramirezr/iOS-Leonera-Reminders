@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Editor de la regla de repetición: nunca, cada N horas, días, semanas (con días), meses (un día, el último día o
 /// un día de la semana como "el último domingo") o años.
+/// Every N hours and M minutes is counted from a start chosen here, not from the due date: moving the due date
+/// later does not move the repetitions.
 struct RepeatRuleEditorView: View {
     @Binding var rule: RepeatRule?
     /// Fecha límite actual: de ella salen los valores iniciales y la vista previa.
@@ -52,11 +54,8 @@ struct RepeatRuleEditorView: View {
     private func details(for current: RepeatRule) -> some View {
         switch current.frequency {
         case .hourly:
-            Picker("Minuto", selection: field(\.minute)) {
-                ForEach(0..<60, id: \.self) { minute in
-                    Text(String(format: ":%02d", minute)).tag(minute)
-                }
-            }
+            HourlyMinutesPicker(selection: field(\.intervalMinutes))
+            DatePicker("A partir de", selection: hourlyStart, displayedComponents: [.date, .hourAndMinute])
         case .daily:
             timePicker
         case .weekly:
@@ -104,12 +103,27 @@ struct RepeatRuleEditorView: View {
                 case .frequency(let frequency):
                     if var existing = rule {
                         existing.frequency = frequency
+                        if frequency == .hourly {
+                            if existing.start == nil { existing.setStart(dueDate) }
+                        } else {
+                            // Only hourly rules have a start and minutes in their interval.
+                            existing.start = nil
+                            existing.intervalMinutes = 0
+                        }
                         rule = existing
                     } else {
                         rule = RepeatRule.matching(dueDate, frequency: frequency)
                     }
                 }
             }
+        )
+    }
+
+    /// When the hours start being counted; the due date at first.
+    private var hourlyStart: Binding<Date> {
+        Binding(
+            get: { rule?.start ?? dueDate },
+            set: { rule?.setStart($0) }
         )
     }
 
@@ -125,6 +139,19 @@ struct RepeatRuleEditorView: View {
             get: { (rule ?? RepeatRule.matching(dueDate, frequency: .daily))[keyPath: keyPath] },
             set: { rule?[keyPath: keyPath] = $0 }
         )
+    }
+}
+
+/// The minutes that an hourly repetition adds to its hours: «Cada 2 horas» and «y 30 min».
+struct HourlyMinutesPicker: View {
+    @Binding var selection: Int
+
+    var body: some View {
+        Picker("Y minutos", selection: $selection) {
+            ForEach(0..<60, id: \.self) { minutes in
+                Text("\(minutes) min").tag(minutes)
+            }
+        }
     }
 }
 
