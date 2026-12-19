@@ -207,6 +207,19 @@ struct AppSettings: Codable, Hashable, Sendable {
     var ignoresSilentMode = true
     /// Hacia dónde se desliza una fila para completarla.
     var swipeCompleteDirection: SwipeCompleteDirection = .rightToLeft
+    /// How long, in seconds, a pending reminder must be held to open its «Recordar en…» menu.
+    /// Always a multiple of `longPressStep`, within `longPressRange`.
+    var longPressDuration: Double = AppSettings.defaultLongPressDuration
+
+    static let defaultLongPressDuration = 0.5
+    static let longPressRange: ClosedRange<Double> = 0.2...2.0
+    static let longPressStep = 0.1
+
+    /// Keeps a duration inside `longPressRange`, rounded to tenths of a second so repeated steps do not drift.
+    static func normalizedLongPressDuration(_ seconds: Double) -> Double {
+        let tenths = (seconds * 10).rounded() / 10
+        return min(max(tenths, longPressRange.lowerBound), longPressRange.upperBound)
+    }
     /// Plays a fireworks show when a reminder is completed.
     var celebratesCompletion = true
     /// Whether the app responds while the fireworks play.
@@ -233,6 +246,7 @@ struct AppSettings: Codable, Hashable, Sendable {
         sound: .bell,
         ignoresSilentMode: true,
         swipeCompleteDirection: .rightToLeft,
+        longPressDuration: defaultLongPressDuration,
         celebratesCompletion: true,
         fireworksInteraction: .blocksApp,
         assistant: .default,
@@ -255,7 +269,7 @@ struct AppSettings: Codable, Hashable, Sendable {
 extension AppSettings {
     private enum CodingKeys: String, CodingKey {
         case snoozeOptions, defaultSnooze, stopAction, secondaryAction, quickAdjustGrid, overdueAdditionBase, followUp, sound, ignoresSilentMode
-        case swipeCompleteDirection, celebratesCompletion, fireworksInteraction, assistant, calendarAlarms, autoSavesChecklist
+        case swipeCompleteDirection, longPressDuration, celebratesCompletion, fireworksInteraction, assistant, calendarAlarms, autoSavesChecklist
     }
 
     init(from decoder: any Decoder) throws {
@@ -273,6 +287,9 @@ extension AppSettings {
             ignoresSilentMode: (try? c.decodeIfPresent(Bool.self, forKey: .ignoresSilentMode)) ?? fallback.ignoresSilentMode,
             swipeCompleteDirection: (try? c.decodeIfPresent(SwipeCompleteDirection.self, forKey: .swipeCompleteDirection))
                 ?? fallback.swipeCompleteDirection,
+            longPressDuration: AppSettings.normalizedLongPressDuration(
+                (try? c.decodeIfPresent(Double.self, forKey: .longPressDuration)) ?? fallback.longPressDuration
+            ),
             celebratesCompletion: (try? c.decodeIfPresent(Bool.self, forKey: .celebratesCompletion)) ?? fallback.celebratesCompletion,
             fireworksInteraction: (try? c.decodeIfPresent(FireworksInteraction.self, forKey: .fireworksInteraction))
                 ?? fallback.fireworksInteraction,

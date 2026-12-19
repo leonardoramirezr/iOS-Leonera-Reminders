@@ -16,6 +16,14 @@ struct SettingsView: View {
         Binding(get: { settingsStore.settings }, set: { settingsStore.settings = $0 })
     }
 
+    /// Long-press duration, kept on the settings' tenth-of-a-second grid whatever the stepper reports.
+    private var longPressDuration: Binding<Double> {
+        Binding(
+            get: { settingsStore.settings.longPressDuration },
+            set: { settingsStore.settings.longPressDuration = AppSettings.normalizedLongPressDuration($0) }
+        )
+    }
+
     private var defaultSnoozeLabel: String { settingsStore.settings.defaultSnooze.shortLabel }
 
     var body: some View {
@@ -238,6 +246,12 @@ struct SettingsView: View {
             Picker("Completar deslizando", selection: settings.swipeCompleteDirection) {
                 Text("De derecha a izquierda").tag(SwipeCompleteDirection.rightToLeft)
                 Text("De izquierda a derecha").tag(SwipeCompleteDirection.leftToRight)
+            }
+            Stepper(value: longPressDuration, in: AppSettings.longPressRange, step: AppSettings.longPressStep) {
+                LabeledContent("Mantener pulsado") {
+                    Text(settingsStore.settings.longPressDuration, format: .number.precision(.fractionLength(1)))
+                        + Text(" s")
+                }
             }
             Toggle("Fuegos artificiales al completar", isOn: settings.celebratesCompletion)
             if settingsStore.settings.celebratesCompletion {

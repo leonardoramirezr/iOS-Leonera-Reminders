@@ -7,4 +7,10 @@ enum Haptics {
     static func success() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
+
+    /// A firm tap when a long press opens the reminder's menu.
+    @MainActor
+    static func longPress() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
 }
