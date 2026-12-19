@@ -292,7 +292,7 @@ struct ReminderListView: View {
             // not open the editor too. (A Button with a long press inside its label fired both on release.)
             reminderLabel(reminder, now: now)
                 .gesture(
-                    LongPressGesture(minimumDuration: 0.5)
+                    LongPressGesture(minimumDuration: settingsStore.settings.longPressDuration.seconds)
                         .onEnded { _ in acting = ReminderSheetID(id: reminder.id) }
                         .exclusively(before: TapGesture().onEnded { editing = .edit(reminder.id) })
                 )

@@ -239,6 +239,11 @@ struct SettingsView: View {
                 Text("De derecha a izquierda").tag(SwipeCompleteDirection.rightToLeft)
                 Text("De izquierda a derecha").tag(SwipeCompleteDirection.leftToRight)
             }
+            Picker("Mantener pulsado", selection: settings.longPressDuration) {
+                ForEach(LongPressDuration.allCases) { duration in
+                    Text(duration.label).tag(duration)
+                }
+            }
             Toggle("Fuegos artificiales al completar", isOn: settings.celebratesCompletion)
             if settingsStore.settings.celebratesCompletion {
                 Picker("Mientras se ven", selection: settings.fireworksInteraction) {

@@ -373,6 +373,17 @@ struct AppSettingsTests {
         #expect(decoded.swipeCompleteDirection == .leftToRight)
     }
 
+    @Test func longPressDurationDefaultsToMediumAndRoundTrips() throws {
+        #expect(AppSettings.default.longPressDuration == .medium)
+        #expect(LongPressDuration.medium.seconds == 0.5)
+        let legacy = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"stopAction":"snooze"}"#.utf8))
+        #expect(legacy.longPressDuration == .medium)
+        var settings = AppSettings.default
+        settings.longPressDuration = .extraLong
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded.longPressDuration == .extraLong)
+    }
+
     @Test func celebratesCompletionDefaultsToOnAndRoundTrips() throws {
         #expect(AppSettings.default.celebratesCompletion)
         let legacy = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"stopAction":"snooze"}"#.utf8))
