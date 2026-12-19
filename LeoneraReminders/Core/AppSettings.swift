@@ -117,35 +117,6 @@ enum SwipeCompleteDirection: String, Codable, CaseIterable, Sendable, Identifiab
     var id: String { rawValue }
 }
 
-/// How long a pending reminder must be held before its «Recordar en…» menu opens.
-enum LongPressDuration: String, Codable, CaseIterable, Sendable, Identifiable {
-    case short
-    case medium
-    case long
-    case extraLong
-
-    var id: String { rawValue }
-
-    /// Minimum press time, in seconds, that the list's long-press gesture requires.
-    var seconds: Double {
-        switch self {
-        case .short: 0.3
-        case .medium: 0.5
-        case .long: 0.8
-        case .extraLong: 1.2
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .short: "Corto (0,3 s)"
-        case .medium: "Medio (0,5 s)"
-        case .long: "Largo (0,8 s)"
-        case .extraLong: "Muy largo (1,2 s)"
-        }
-    }
-}
-
 /// Whether the app responds while the fireworks of a completed reminder are playing.
 enum FireworksInteraction: String, Codable, CaseIterable, Sendable, Identifiable {
     /// The app does not respond until the show is over.
@@ -236,8 +207,19 @@ struct AppSettings: Codable, Hashable, Sendable {
     var ignoresSilentMode = true
     /// Hacia dónde se desliza una fila para completarla.
     var swipeCompleteDirection: SwipeCompleteDirection = .rightToLeft
-    /// How long a pending reminder must be held to open its «Recordar en…» menu.
-    var longPressDuration: LongPressDuration = .medium
+    /// How long, in seconds, a pending reminder must be held to open its «Recordar en…» menu.
+    /// Always a multiple of `longPressStep`, within `longPressRange`.
+    var longPressDuration: Double = AppSettings.defaultLongPressDuration
+
+    static let defaultLongPressDuration = 0.5
+    static let longPressRange: ClosedRange<Double> = 0.2...2.0
+    static let longPressStep = 0.1
+
+    /// Keeps a duration inside `longPressRange`, rounded to tenths of a second so repeated steps do not drift.
+    static func normalizedLongPressDuration(_ seconds: Double) -> Double {
+        let tenths = (seconds * 10).rounded() / 10
+        return min(max(tenths, longPressRange.lowerBound), longPressRange.upperBound)
+    }
     /// Plays a fireworks show when a reminder is completed.
     var celebratesCompletion = true
     /// Whether the app responds while the fireworks play.
@@ -264,7 +246,7 @@ struct AppSettings: Codable, Hashable, Sendable {
         sound: .bell,
         ignoresSilentMode: true,
         swipeCompleteDirection: .rightToLeft,
-        longPressDuration: .medium,
+        longPressDuration: defaultLongPressDuration,
         celebratesCompletion: true,
         fireworksInteraction: .blocksApp,
         assistant: .default,
@@ -305,8 +287,9 @@ extension AppSettings {
             ignoresSilentMode: (try? c.decodeIfPresent(Bool.self, forKey: .ignoresSilentMode)) ?? fallback.ignoresSilentMode,
             swipeCompleteDirection: (try? c.decodeIfPresent(SwipeCompleteDirection.self, forKey: .swipeCompleteDirection))
                 ?? fallback.swipeCompleteDirection,
-            longPressDuration: (try? c.decodeIfPresent(LongPressDuration.self, forKey: .longPressDuration))
-                ?? fallback.longPressDuration,
+            longPressDuration: AppSettings.normalizedLongPressDuration(
+                (try? c.decodeIfPresent(Double.self, forKey: .longPressDuration)) ?? fallback.longPressDuration
+            ),
             celebratesCompletion: (try? c.decodeIfPresent(Bool.self, forKey: .celebratesCompletion)) ?? fallback.celebratesCompletion,
             fireworksInteraction: (try? c.decodeIfPresent(FireworksInteraction.self, forKey: .fireworksInteraction))
                 ?? fallback.fireworksInteraction,
