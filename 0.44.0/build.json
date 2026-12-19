@@ -1,0 +1,18 @@
+{
+  "tag": "0.44.0",
+  "channel": "stable",
+  "branch": "main",
+  "commit": "9139555bb992986a69fa617edf16d68341533c8b",
+  "commit_title": "Choose how long to hold a reminder before its postpone menu opens (#49)",
+  "title": "Leonera Reminders",
+  "bundle_id": "com.leonardoramirezr.ios-leonera-reminders",
+  "version": "0.44.0",
+  "build": "122",
+  "devices": 2,
+  "ipa": "LeoneraReminders-0.44.0.ipa",
+  "run_url": "https://github.com/leonardoramirezr/iOS-Leonera-Reminders/actions/runs/50531666575",
+  "created_at": "2026-12-19T19:48:44Z",
+  "page_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/0.44.0/",
+  "manifest_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/0.44.0/manifest.plist",
+  "install_url": "itms-services://?action=download-manifest&url=https%3A%2F%2Fleonardoramirezr.github.io%2FiOS-Leonera-Reminders%2F0.44.0%2Fmanifest.plist"
+}

@@ -1,0 +1,18 @@
+{
+  "tag": "0.45.0",
+  "channel": "stable",
+  "branch": "main",
+  "commit": "60b3eb6a66f8149fc48533bb5a8958095c038ca7",
+  "commit_title": "Add eight completion animations, chosen in Settings, that never block the app (#47)",
+  "title": "Leonera Reminders",
+  "bundle_id": "com.leonardoramirezr.ios-leonera-reminders",
+  "version": "0.45.0",
+  "build": "124",
+  "devices": 2,
+  "ipa": "LeoneraReminders-0.45.0.ipa",
+  "run_url": "https://github.com/leonardoramirezr/iOS-Leonera-Reminders/actions/runs/50536946549",
+  "created_at": "2026-12-19T20:40:51Z",
+  "page_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/0.45.0/",
+  "manifest_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/0.45.0/manifest.plist",
+  "install_url": "itms-services://?action=download-manifest&url=https%3A%2F%2Fleonardoramirezr.github.io%2FiOS-Leonera-Reminders%2F0.45.0%2Fmanifest.plist"
+}

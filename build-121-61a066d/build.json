@@ -1,0 +1,18 @@
+{
+  "tag": "build-121-61a066d",
+  "channel": "branch",
+  "branch": "claude/vigilant-cray-nell1h",
+  "commit": "61a066db4f50c098511ee58e1f604ea8d5879167",
+  "commit_title": "Set the long-press duration with a stepper in tenths of a second",
+  "title": "Leonera Reminders",
+  "bundle_id": "com.leonardoramirezr.ios-leonera-reminders",
+  "version": "0.43.0",
+  "build": "121",
+  "devices": 2,
+  "ipa": "LeoneraReminders-build-121-61a066d.ipa",
+  "run_url": "https://github.com/leonardoramirezr/iOS-Leonera-Reminders/actions/runs/50530333076",
+  "created_at": "2026-12-19T19:35:18Z",
+  "page_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/build-121-61a066d/",
+  "manifest_url": "https://leonardoramirezr.github.io/iOS-Leonera-Reminders/build-121-61a066d/manifest.plist",
+  "install_url": "itms-services://?action=download-manifest&url=https%3A%2F%2Fleonardoramirezr.github.io%2FiOS-Leonera-Reminders%2Fbuild-121-61a066d%2Fmanifest.plist"
+}
